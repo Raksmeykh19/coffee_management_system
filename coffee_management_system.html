@@ -1,0 +1,1071 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>BrewMaster Coffee Management System</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: #f5f0eb; color: #1a0a00; height: 100vh; overflow: hidden; }
+
+  .app { display: flex; height: 100vh; }
+
+  /* Sidebar */
+  .sidebar { width: 220px; background: #1a0a00; display: flex; flex-direction: column; flex-shrink: 0; }
+  .logo { padding: 20px 16px 16px; border-bottom: 0.5px solid rgba(255,255,255,0.1); }
+  .logo h1 { color: #d4834a; font-size: 18px; font-weight: 500; letter-spacing: 0.5px; }
+  .logo p { color: rgba(255,255,255,0.4); font-size: 11px; margin-top: 2px; }
+  .nav { padding: 12px 8px; flex: 1; overflow-y: auto; }
+  .nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: rgba(255,255,255,0.55); font-size: 13px; margin-bottom: 2px; transition: all 0.15s; border: none; background: none; width: 100%; text-align: left; }
+  .nav-item:hover { background: rgba(212,131,74,0.15); color: rgba(255,255,255,0.85); }
+  .nav-item.active { background: rgba(212,131,74,0.25); color: #d4834a; font-weight: 500; }
+  .nav-item .icon { font-size: 16px; width: 20px; text-align: center; flex-shrink: 0; }
+  .sidebar-footer { padding: 12px 8px; border-top: 0.5px solid rgba(255,255,255,0.1); flex-shrink: 0; }
+  .cafe-status { display: flex; align-items: center; gap: 8px; padding: 10px 12px; background: rgba(255,255,255,0.05); border-radius: 8px; }
+  .status-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; flex-shrink: 0; animation: pulse 2s infinite; }
+  .status-dot.closed { background: #f87171; animation: none; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.5} }
+  .cafe-status span { font-size: 12px; color: rgba(255,255,255,0.6); }
+  .cafe-status strong { color: rgba(255,255,255,0.9); font-size: 12px; display: block; }
+
+  /* Main */
+  .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-width: 0; }
+  .topbar { background: #fff; border-bottom: 0.5px solid #e5e0da; padding: 0 20px; height: 56px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .page-title { font-size: 16px; font-weight: 500; }
+  .topbar-right { display: flex; align-items: center; gap: 12px; }
+  .time-display { font-size: 13px; color: #6b5c52; font-variant-numeric: tabular-nums; }
+
+  /* Buttons */
+  .btn { padding: 7px 14px; border-radius: 8px; font-size: 13px; cursor: pointer; border: 0.5px solid #d5cfc9; background: #fff; color: #1a0a00; transition: all 0.15s; font-family: inherit; }
+  .btn:hover { background: #f5f0eb; }
+  .btn:active { transform: scale(0.98); }
+  .btn.primary { background: #d4834a; color: #fff; border-color: #d4834a; }
+  .btn.primary:hover { background: #c07240; border-color: #c07240; }
+  .btn.danger { background: #ef4444; color: #fff; border-color: #ef4444; }
+  .btn.danger:hover { background: #dc2626; }
+  .btn.success { background: #22c55e; color: #fff; border-color: #22c55e; }
+  .btn.success:hover { background: #16a34a; }
+  .btn.sm { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+
+  /* Content area */
+  .content { flex: 1; overflow-y: auto; padding: 20px; background: #f5f0eb; }
+
+  /* Cards & Grids */
+  .stats-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; margin-bottom: 20px; }
+  .stat-card { background: #fff; border: 0.5px solid #e5e0da; border-radius: 12px; padding: 16px; }
+  .stat-card .label { font-size: 12px; color: #6b5c52; margin-bottom: 6px; }
+  .stat-card .value { font-size: 24px; font-weight: 500; line-height: 1.2; }
+  .stat-card .change { font-size: 12px; margin-top: 4px; }
+  .change.up { color: #22c55e; }
+  .change.down { color: #ef4444; }
+  .change.neutral { color: #6b5c52; }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0,1fr)); gap: 16px; margin-bottom: 20px; }
+  .grid-3 { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 16px; margin-bottom: 20px; }
+  .card { background: #fff; border: 0.5px solid #e5e0da; border-radius: 12px; padding: 16px; }
+  .card-title { font-size: 14px; font-weight: 500; margin-bottom: 14px; color: #1a0a00; }
+
+  /* Order items */
+  .order-item { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-bottom: 0.5px solid #f0ebe5; }
+  .order-item:last-child { border-bottom: none; }
+  .order-name { font-size: 13px; font-weight: 500; }
+  .order-meta { font-size: 12px; color: #6b5c52; margin-top: 2px; }
+
+  /* Badges */
+  .badge { display: inline-block; padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 500; white-space: nowrap; }
+  .badge.pending  { background: #fef3c7; color: #92400e; }
+  .badge.ready    { background: #dcfce7; color: #166534; }
+  .badge.served   { background: #e0f2fe; color: #075985; }
+  .badge.cancelled{ background: #fee2e2; color: #991b1b; }
+  .badge.active   { background: #dcfce7; color: #166534; }
+  .badge.break    { background: #fef3c7; color: #92400e; }
+  .badge.off      { background: #f1f5f9; color: #64748b; }
+  .badge.low      { background: #fee2e2; color: #991b1b; }
+  .badge.good     { background: #dcfce7; color: #166534; }
+  .badge.moderate { background: #fef3c7; color: #92400e; }
+
+  /* Menu */
+  .menu-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+  .menu-card { background: #fff; border: 0.5px solid #e5e0da; border-radius: 12px; padding: 14px; transition: border-color 0.15s; }
+  .menu-card.disabled-item { opacity: 0.55; }
+  .menu-card .emoji { font-size: 28px; margin-bottom: 8px; display: block; }
+  .menu-card h3 { font-size: 14px; font-weight: 500; margin-bottom: 2px; }
+  .menu-card .cat-label { font-size: 11px; color: #6b5c52; margin-bottom: 6px; text-transform: capitalize; }
+  .menu-card .price { font-size: 16px; color: #d4834a; font-weight: 600; }
+  .stock-label { font-size: 11px; margin-top: 4px; }
+  .stock-label.low { color: #ef4444; }
+  .stock-label.ok  { color: #22c55e; }
+
+  /* POS */
+  .pos-layout { display: grid; grid-template-columns: 1fr 320px; gap: 16px; align-items: start; }
+  .pos-menu { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 10px; }
+  .pos-item { background: #fff; border: 0.5px solid #e5e0da; border-radius: 10px; padding: 12px; cursor: pointer; transition: all 0.15s; text-align: center; user-select: none; }
+  .pos-item:hover { border-color: #d4834a; background: rgba(212,131,74,0.05); transform: translateY(-1px); }
+  .pos-item:active { transform: scale(0.97); }
+  .pos-item.out-of-stock { opacity: 0.4; cursor: not-allowed; pointer-events: none; }
+  .pos-item .e { font-size: 26px; display: block; margin-bottom: 4px; }
+  .pos-item .n { font-size: 12px; font-weight: 500; margin-bottom: 2px; }
+  .pos-item .p { font-size: 13px; color: #d4834a; font-weight: 600; }
+  .cart { background: #fff; border: 0.5px solid #e5e0da; border-radius: 12px; padding: 16px; display: flex; flex-direction: column; position: sticky; top: 0; }
+  .cart-title { font-size: 14px; font-weight: 500; margin-bottom: 12px; }
+  .cart-items { overflow-y: auto; max-height: 240px; }
+  .cart-item { display: flex; align-items: center; gap: 8px; padding: 8px 0; border-bottom: 0.5px solid #f0ebe5; }
+  .cart-item:last-child { border-bottom: none; }
+  .cart-item-name { flex: 1; font-size: 13px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .qty-ctrl { display: flex; align-items: center; gap: 4px; flex-shrink: 0; }
+  .qty-btn { width: 24px; height: 24px; border-radius: 6px; border: 0.5px solid #d5cfc9; background: #f5f0eb; cursor: pointer; font-size: 15px; display: flex; align-items: center; justify-content: center; color: #1a0a00; transition: background 0.1s; line-height: 1; }
+  .qty-btn:hover { background: #e8e2db; }
+  .qty-num { font-size: 13px; font-weight: 500; min-width: 18px; text-align: center; }
+  .cart-total { margin-top: 12px; padding-top: 12px; border-top: 0.5px solid #e5e0da; }
+  .total-row { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 4px; color: #6b5c52; }
+  .total-row.grand { font-size: 15px; font-weight: 600; color: #1a0a00; margin-top: 8px; padding-top: 8px; border-top: 0.5px solid #e5e0da; }
+  .customer-input { width: 100%; padding: 8px 10px; border-radius: 8px; border: 0.5px solid #d5cfc9; font-size: 13px; background: #f5f0eb; color: #1a0a00; margin-bottom: 10px; outline: none; font-family: inherit; }
+  .customer-input:focus { border-color: #d4834a; }
+  .pay-btns { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+
+  /* Staff */
+  .staff-grid { display: grid; grid-template-columns: repeat(3, minmax(0,1fr)); gap: 12px; }
+  .staff-card { background: #fff; border: 0.5px solid #e5e0da; border-radius: 12px; padding: 16px; }
+  .staff-avatar { width: 48px; height: 48px; border-radius: 50%; background: #3b1a09; display: flex; align-items: center; justify-content: center; font-size: 20px; flex-shrink: 0; }
+
+  /* Inventory table */
+  .inv-table { width: 100%; border-collapse: collapse; font-size: 13px; table-layout: fixed; }
+  .inv-table th { text-align: left; padding: 10px 12px; border-bottom: 0.5px solid #e5e0da; font-size: 12px; color: #6b5c52; font-weight: 500; }
+  .inv-table td { padding: 10px 12px; border-bottom: 0.5px solid #f0ebe5; vertical-align: middle; overflow: hidden; }
+  .inv-table tr:last-child td { border-bottom: none; }
+  .inv-table th:nth-child(1), .inv-table td:nth-child(1) { width: 32%; }
+  .inv-table th:nth-child(2), .inv-table td:nth-child(2) { width: 13%; }
+  .inv-table th:nth-child(3), .inv-table td:nth-child(3) { width: 13%; }
+  .inv-table th:nth-child(4), .inv-table td:nth-child(4) { width: 18%; }
+  .inv-table th:nth-child(5), .inv-table td:nth-child(5) { width: 12%; }
+  .inv-table th:nth-child(6), .inv-table td:nth-child(6) { width: 12%; }
+  .progress-bar { height: 6px; background: #f0ebe5; border-radius: 3px; overflow: hidden; width: 100%; max-width: 100px; }
+  .progress-fill { height: 100%; border-radius: 3px; transition: width 0.3s; }
+  .fill-green { background: #22c55e; }
+  .fill-amber { background: #f59e0b; }
+  .fill-red   { background: #ef4444; }
+
+  /* Bar chart */
+  .bar-chart { display: flex; align-items: flex-end; gap: 8px; padding: 0 4px; }
+  .bar-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; justify-content: flex-end; }
+  .bar { width: 100%; background: #d4834a; border-radius: 4px 4px 0 0; min-height: 4px; transition: height 0.3s; }
+  .bar-label { font-size: 10px; color: #6b5c52; }
+  .bar-val { font-size: 10px; font-weight: 500; color: #1a0a00; }
+
+  /* Table map */
+  .table-grid { display: grid; grid-template-columns: repeat(4, minmax(0,1fr)); gap: 12px; }
+  .table-card { background: #fff; border: 2px solid #e5e0da; border-radius: 12px; padding: 16px; cursor: pointer; text-align: center; transition: all 0.15s; user-select: none; }
+  .table-card.occupied { border-color: #d4834a; background: rgba(212,131,74,0.06); }
+  .table-card.reserved { border-color: #3b82f6; background: rgba(59,130,246,0.06); }
+  .table-card:hover { transform: translateY(-2px); box-shadow: 0 4px 16px rgba(0,0,0,0.08); }
+  .table-card:active { transform: scale(0.98); }
+
+  /* Settings */
+  .setting-row { display: flex; justify-content: space-between; align-items: center; padding: 14px 0; border-bottom: 0.5px solid #f0ebe5; gap: 16px; }
+  .setting-row:last-child { border-bottom: none; }
+  .setting-info { flex: 1; }
+  .setting-info h4 { font-size: 14px; font-weight: 500; margin-bottom: 2px; }
+  .setting-info p { font-size: 12px; color: #6b5c52; }
+  .toggle { position: relative; width: 40px; height: 22px; flex-shrink: 0; }
+  .toggle input { opacity: 0; width: 0; height: 0; position: absolute; }
+  .toggle-slider { position: absolute; inset: 0; background: #d5cfc9; border-radius: 11px; cursor: pointer; transition: background 0.2s; }
+  .toggle input:checked + .toggle-slider { background: #d4834a; }
+  .toggle-slider:before { content: ''; position: absolute; width: 16px; height: 16px; left: 3px; top: 3px; background: #fff; border-radius: 50%; transition: transform 0.2s; box-shadow: 0 1px 3px rgba(0,0,0,0.2); }
+  .toggle input:checked + .toggle-slider:before { transform: translateX(18px); }
+
+  /* Form inputs */
+  input[type="text"], input[type="number"], select {
+    padding: 8px 10px; border-radius: 8px; border: 0.5px solid #d5cfc9;
+    font-size: 13px; background: #f5f0eb; color: #1a0a00;
+    outline: none; font-family: inherit; transition: border-color 0.15s;
+  }
+  input[type="text"]:focus, input[type="number"]:focus, select:focus { border-color: #d4834a; }
+
+  /* Misc */
+  .section-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; flex-wrap: wrap; gap: 8px; }
+  .filter-row { display: flex; gap: 6px; flex-wrap: wrap; }
+  .filter-btn { padding: 6px 12px; border-radius: 8px; font-size: 12px; cursor: pointer; border: 0.5px solid #d5cfc9; background: #fff; color: #6b5c52; transition: all 0.15s; font-family: inherit; }
+  .filter-btn:hover { border-color: #d4834a; color: #d4834a; }
+  .filter-btn.active { background: #d4834a; color: #fff; border-color: #d4834a; }
+  .empty { text-align: center; padding: 28px; color: #6b5c52; font-size: 13px; }
+  .divider { height: 0.5px; background: #f0ebe5; margin: 0; }
+
+  /* Notification */
+  .notification { position: fixed; bottom: 24px; right: 24px; background: #1a0a00; color: #fff; padding: 12px 18px; border-radius: 10px; font-size: 13px; z-index: 9999; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; transform: translateY(8px); max-width: 280px; }
+  .notification.show { opacity: 1; transform: translateY(0); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; height: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #d5cfc9; border-radius: 2px; }
+</style>
+</head>
+<body>
+
+<div class="app">
+  <div class="sidebar">
+    <div class="logo">
+      <h1>☕ BrewMaster</h1>
+      <p>Coffee Management System</p>
+    </div>
+    <nav class="nav" id="nav">
+      <button class="nav-item active" data-page="dashboard"><span class="icon">📊</span>Dashboard</button>
+      <button class="nav-item" data-page="pos"><span class="icon">🛒</span>Point of Sale</button>
+      <button class="nav-item" data-page="orders"><span class="icon">📋</span>Orders</button>
+      <button class="nav-item" data-page="tables"><span class="icon">🪑</span>Tables</button>
+      <button class="nav-item" data-page="menu"><span class="icon">☕</span>Menu</button>
+      <button class="nav-item" data-page="inventory"><span class="icon">📦</span>Inventory</button>
+      <button class="nav-item" data-page="staff"><span class="icon">👥</span>Staff</button>
+      <button class="nav-item" data-page="reports"><span class="icon">📈</span>Reports</button>
+      <button class="nav-item" data-page="settings"><span class="icon">⚙️</span>Settings</button>
+    </nav>
+    <div class="sidebar-footer">
+      <div class="cafe-status">
+        <div class="status-dot" id="statusDot"></div>
+        <div>
+          <strong id="statusText">Open</strong>
+          <span id="statusSub">Since 6:00 AM</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main">
+    <div class="topbar">
+      <div class="page-title" id="pageTitle">Dashboard</div>
+      <div class="topbar-right">
+        <span class="time-display" id="clock"></span>
+        <button class="btn sm primary" onclick="navigate('pos')">+ New Order</button>
+      </div>
+    </div>
+    <div class="content" id="content"></div>
+  </div>
+</div>
+
+<div class="notification" id="notif"></div>
+
+<script>
+// ===================== STATE =====================
+const state = {
+  page: 'dashboard',
+  isOpen: true,
+  cart: [],
+  cartCustomer: '',
+  orderFilter: 'all',
+  menuFilter: 'all',
+  nextOrderId: 6,
+  salesData: [420, 510, 380, 640, 590, 720, 490],
+
+  orders: [
+    { id:'ORD-001', customer:'Alice M.',  items:[{name:'Latte',qty:1,price:4.5},{name:'Croissant',qty:1,price:2.8}], status:'ready',     table:3, time:'09:12', total:7.30 },
+    { id:'ORD-002', customer:'Bob K.',    items:[{name:'Espresso',qty:2,price:2.5}],                                  status:'pending',   table:1, time:'09:18', total:5.00 },
+    { id:'ORD-003', customer:'Carol T.',  items:[{name:'Cappuccino',qty:1,price:4.0},{name:'Muffin',qty:2,price:2.5}],status:'served',    table:5, time:'09:05', total:9.00 },
+    { id:'ORD-004', customer:'David L.',  items:[{name:'Cold Brew',qty:1,price:5.0}],                                 status:'pending',   table:2, time:'09:22', total:5.00 },
+    { id:'ORD-005', customer:'Eve R.',    items:[{name:'Matcha Latte',qty:1,price:5.5}],                              status:'cancelled', table:4, time:'09:01', total:5.50 },
+  ],
+
+  menu: [
+    { id:1,  name:'Espresso',         price:2.5, category:'coffee',    emoji:'☕', stock:120, inStock:true },
+    { id:2,  name:'Latte',            price:4.5, category:'coffee',    emoji:'🥛', stock:90,  inStock:true },
+    { id:3,  name:'Cappuccino',       price:4.0, category:'coffee',    emoji:'☕', stock:80,  inStock:true },
+    { id:4,  name:'Cold Brew',        price:5.0, category:'coffee',    emoji:'🧊', stock:45,  inStock:true },
+    { id:5,  name:'Matcha Latte',     price:5.5, category:'specialty', emoji:'🍵', stock:30,  inStock:true },
+    { id:6,  name:'Caramel Macchiato',price:5.0, category:'specialty', emoji:'🍮', stock:25,  inStock:true },
+    { id:7,  name:'Croissant',        price:2.8, category:'food',      emoji:'🥐', stock:18,  inStock:true },
+    { id:8,  name:'Muffin',           price:2.5, category:'food',      emoji:'🧁', stock:12,  inStock:true },
+    { id:9,  name:'Sandwich',         price:6.5, category:'food',      emoji:'🥪', stock:8,   inStock:true },
+    { id:10, name:'Cheesecake',       price:4.5, category:'dessert',   emoji:'🍰', stock:5,   inStock:true },
+    { id:11, name:'Brownie',          price:3.0, category:'dessert',   emoji:'🍫', stock:14,  inStock:true },
+    { id:12, name:'Fresh OJ',         price:4.0, category:'drinks',    emoji:'🍊', stock:20,  inStock:true },
+  ],
+
+  inventory: [
+    { id:0,  name:'Coffee Beans Dark',   unit:'kg',  current:4.2,  min:2,   max:10  },
+    { id:1,  name:'Coffee Beans Medium', unit:'kg',  current:1.1,  min:2,   max:10  },
+    { id:2,  name:'Whole Milk',          unit:'L',   current:12,   min:5,   max:25  },
+    { id:3,  name:'Oat Milk',            unit:'L',   current:3,    min:3,   max:12  },
+    { id:4,  name:'Sugar',               unit:'kg',  current:6,    min:2,   max:10  },
+    { id:5,  name:'Flour',               unit:'kg',  current:2,    min:3,   max:8   },
+    { id:6,  name:'Butter',              unit:'kg',  current:0.8,  min:1,   max:5   },
+    { id:7,  name:'Paper Cups M',        unit:'pcs', current:340,  min:100, max:500 },
+    { id:8,  name:'Paper Cups L',        unit:'pcs', current:210,  min:100, max:500 },
+    { id:9,  name:'Napkins',             unit:'pcs', current:620,  min:200, max:1000},
+  ],
+
+  staff: [
+    { id:0, name:'Maria Santos', role:'Barista',      emoji:'👩', shift:'6AM - 2PM',  ordersToday:47, rating:4.9, status:'active' },
+    { id:1, name:'James Lee',    role:'Head Barista',  emoji:'👨', shift:'6AM - 2PM',  ordersToday:52, rating:4.8, status:'active' },
+    { id:2, name:'Priya Nair',   role:'Cashier',       emoji:'👩', shift:'7AM - 3PM',  ordersToday:63, rating:4.7, status:'active' },
+    { id:3, name:'Carlos R',     role:'Barista',       emoji:'👨', shift:'2PM - 10PM', ordersToday:0,  rating:4.6, status:'off'    },
+    { id:4, name:'Nina Walsh',   role:'Server',        emoji:'👩', shift:'8AM - 4PM',  ordersToday:31, rating:4.5, status:'break'  },
+    { id:5, name:'Tom Saunders', role:'Manager',       emoji:'👨', shift:'7AM - 5PM',  ordersToday:12, rating:4.9, status:'active' },
+  ],
+
+  tables: [
+    { id:1, seats:2, status:'occupied', customer:'Bob K.',    since:'9:10',  orderId:'ORD-002' },
+    { id:2, seats:2, status:'occupied', customer:'David L.',  since:'9:20',  orderId:'ORD-004' },
+    { id:3, seats:4, status:'occupied', customer:'Alice M.',  since:'9:05',  orderId:'ORD-001' },
+    { id:4, seats:4, status:'free',     customer:'',          since:'',      orderId:null       },
+    { id:5, seats:6, status:'occupied', customer:'Carol T.',  since:'8:55',  orderId:'ORD-003' },
+    { id:6, seats:6, status:'reserved', customer:'Group 6',   since:'11:00', orderId:null       },
+    { id:7, seats:2, status:'free',     customer:'',          since:'',      orderId:null       },
+    { id:8, seats:4, status:'free',     customer:'',          since:'',      orderId:null       },
+  ],
+
+  settings: {
+    cafeName:      'BrewMaster Cafe',
+    taxRate:       8,
+    autoCloseTime: '22:00',
+    loyaltyEnabled:  true,
+    kitchenPrinter:  true,
+    receiptPrinter:  false,
+    onlineOrders:    true,
+  },
+};
+
+// ===================== UTILS =====================
+function esc(str) {
+  return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let notifTimer;
+function notify(msg) {
+  const el = document.getElementById('notif');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(notifTimer);
+  notifTimer = setTimeout(() => el.classList.remove('show'), 2400);
+}
+
+function navigate(page) {
+  state.page = page;
+  document.querySelectorAll('.nav-item').forEach(el =>
+    el.classList.toggle('active', el.dataset.page === page)
+  );
+  const titles = {
+    dashboard:'Dashboard', pos:'Point of Sale', orders:'Orders',
+    tables:'Tables', menu:'Menu', inventory:'Inventory',
+    staff:'Staff', reports:'Reports', settings:'Settings'
+  };
+  document.getElementById('pageTitle').textContent = titles[page] || page;
+  render();
+}
+
+function updateClock() {
+  const el = document.getElementById('clock');
+  if (el) el.textContent = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit', second:'2-digit'});
+}
+
+function render() {
+  const pages = { dashboard, pos, orders, tables, menu, inventory, staff, reports, settings };
+  try {
+    document.getElementById('content').innerHTML = (pages[state.page] || dashboard)();
+  } catch(e) {
+    document.getElementById('content').innerHTML = `<div class="card"><div class="card-title">Error rendering page</div><p style="font-size:13px;color:#ef4444">${esc(e.message)}</p></div>`;
+    console.error(e);
+  }
+  attachNavEvents();
+}
+
+// ===================== DASHBOARD =====================
+function dashboard() {
+  const revenue = state.orders.filter(o => o.status !== 'cancelled').reduce((s,o) => s+o.total, 0);
+  const pending = state.orders.filter(o => o.status === 'pending').length;
+  const freeT   = state.tables.filter(t => t.status === 'free').length;
+  const days    = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const maxSale = Math.max(...state.salesData);
+  const topItems = {};
+  state.orders.forEach(o => o.items.forEach(i => { topItems[i.name] = (topItems[i.name]||0) + i.qty; }));
+  const top5 = Object.entries(topItems).sort((a,b) => b[1]-a[1]).slice(0,5);
+  const lowStock = state.inventory.filter(i => i.current <= i.min);
+
+  return `
+  <div class="stats-grid">
+    <div class="stat-card">
+      <div class="label">Today's Revenue</div>
+      <div class="value">$${revenue.toFixed(2)}</div>
+      <div class="change up">▲ 12% vs yesterday</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Total Orders</div>
+      <div class="value">${state.orders.length}</div>
+      <div class="change up">▲ 5 from yesterday</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Pending Orders</div>
+      <div class="value" style="color:#f59e0b">${pending}</div>
+      <div class="change neutral">Awaiting preparation</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Free Tables</div>
+      <div class="value">${freeT}/${state.tables.length}</div>
+      <div class="change up">Good availability</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Sales This Week</div>
+      <div class="bar-chart" style="height:130px">
+        ${state.salesData.map((v,i) => `
+          <div class="bar-wrap">
+            <div class="bar-val">$${v}</div>
+            <div class="bar" style="height:${Math.round((v/maxSale)*100)}%"></div>
+            <div class="bar-label">${days[i]}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Recent Orders</div>
+      ${state.orders.slice(0,4).map(o => `
+        <div class="order-item">
+          <div>
+            <div class="order-name">${esc(o.customer)} — Table ${o.table||'Takeaway'}</div>
+            <div class="order-meta">${esc(o.id)} · ${o.time}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;margin-left:8px">
+            <div style="font-size:13px;font-weight:600">$${o.total.toFixed(2)}</div>
+            <span class="badge ${o.status}">${o.status}</span>
+          </div>
+        </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="card">
+      <div class="card-title">Top Selling Items</div>
+      ${top5.length ? top5.map(([name,qty],i) => `
+        <div class="order-item">
+          <span style="font-size:12px;color:#6b5c52;min-width:20px">#${i+1}</span>
+          <span style="flex:1;margin-left:8px;font-size:13px">${esc(name)}</span>
+          <span style="font-size:13px;font-weight:500">${qty} sold</span>
+        </div>`).join('') : '<div class="empty">No sales data yet</div>'}
+    </div>
+    <div class="card">
+      <div class="card-title">Low Stock Alerts ${lowStock.length ? `<span class="badge low" style="margin-left:6px">${lowStock.length}</span>` : ''}</div>
+      ${lowStock.length ? lowStock.map(i => `
+        <div class="order-item">
+          <span style="font-size:13px;flex:1">${esc(i.name)}</span>
+          <span class="badge low">${i.current} ${i.unit}</span>
+        </div>`).join('') : '<div class="empty">All stock levels OK ✓</div>'}
+    </div>
+    <div class="card">
+      <div class="card-title">Staff On Duty</div>
+      ${state.staff.filter(s => s.status !== 'off').map(s => `
+        <div class="order-item">
+          <span style="font-size:13px;flex:1">${esc(s.name)}</span>
+          <span class="badge ${s.status}">${s.status}</span>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// ===================== POS =====================
+function pos() {
+  const subtotal = state.cart.reduce((s,i) => s + i.price * i.qty, 0);
+  const tax      = subtotal * (state.settings.taxRate / 100);
+  const total    = subtotal + tax;
+  const cats     = ['all','coffee','specialty','food','dessert','drinks'];
+  const filtered = state.menuFilter === 'all'
+    ? state.menu
+    : state.menu.filter(m => m.category === state.menuFilter);
+
+  return `
+  <div class="pos-layout">
+    <div>
+      <div class="filter-row" style="margin-bottom:12px">
+        ${cats.map(c => `<button class="filter-btn ${state.menuFilter===c?'active':''}" onclick="setPOSFilter('${c}')">${c.charAt(0).toUpperCase()+c.slice(1)}</button>`).join('')}
+      </div>
+      <div class="pos-menu">
+        ${filtered.map(m => `
+          <div class="pos-item${m.inStock?'':' out-of-stock'}" onclick="addToCart(${m.id})" title="${m.inStock?'Click to add':'Out of stock'}">
+            <span class="e">${m.emoji}</span>
+            <div class="n">${esc(m.name)}</div>
+            <div class="p">$${m.price.toFixed(2)}</div>
+            ${!m.inStock ? '<div style="font-size:10px;color:#ef4444;margin-top:2px">Unavailable</div>' : ''}
+          </div>`).join('')}
+      </div>
+    </div>
+
+    <div class="cart">
+      <div class="cart-title">🛒 Current Order</div>
+      <input
+        class="customer-input"
+        type="text"
+        placeholder="Customer name (optional)"
+        value="${esc(state.cartCustomer)}"
+        oninput="state.cartCustomer=this.value"
+      >
+      <div class="cart-items">
+        ${state.cart.length === 0
+          ? '<div class="empty" style="padding:20px">Tap items to add to cart</div>'
+          : state.cart.map(ci => {
+              const m = state.menu.find(x => x.id === ci.id);
+              return `
+              <div class="cart-item">
+                <div class="cart-item-name">${m ? m.emoji+' ' : ''}${esc(ci.name)}</div>
+                <div class="qty-ctrl">
+                  <button class="qty-btn" onclick="changeQty(${ci.id},-1)">−</button>
+                  <span class="qty-num">${ci.qty}</span>
+                  <button class="qty-btn" onclick="changeQty(${ci.id},1)">+</button>
+                </div>
+                <span style="font-size:13px;font-weight:600;min-width:44px;text-align:right;flex-shrink:0">$${(ci.price*ci.qty).toFixed(2)}</span>
+              </div>`;
+            }).join('')}
+      </div>
+      <div class="cart-total">
+        <div class="total-row"><span>Subtotal</span><span>$${subtotal.toFixed(2)}</span></div>
+        <div class="total-row"><span>Tax (${state.settings.taxRate}%)</span><span>$${tax.toFixed(2)}</span></div>
+        <div class="total-row grand"><span>Total</span><span>$${total.toFixed(2)}</span></div>
+      </div>
+      <div class="pay-btns">
+        <button class="btn primary" onclick="checkout('Cash')" ${state.cart.length===0?'disabled':''}>💵 Cash</button>
+        <button class="btn primary" onclick="checkout('Card')" ${state.cart.length===0?'disabled':''}>💳 Card</button>
+      </div>
+      <button class="btn" style="width:100%;margin-top:8px" onclick="clearCart()" ${state.cart.length===0?'disabled':''}>Clear Order</button>
+    </div>
+  </div>`;
+}
+
+function setPOSFilter(f) { state.menuFilter = f; render(); }
+
+function addToCart(id) {
+  const item = state.menu.find(m => m.id === id);
+  if (!item) return;
+  if (!item.inStock) { notify('Item is currently unavailable'); return; }
+  const existing = state.cart.find(c => c.id === id);
+  if (existing) existing.qty++;
+  else state.cart.push({ id, name: item.name, price: item.price, qty: 1 });
+  render();
+  notify(`Added ${item.emoji} ${item.name}`);
+}
+
+function changeQty(id, delta) {
+  const idx = state.cart.findIndex(c => c.id === id);
+  if (idx === -1) return;
+  state.cart[idx].qty += delta;
+  if (state.cart[idx].qty <= 0) state.cart.splice(idx, 1);
+  render();
+}
+
+function clearCart() {
+  state.cart = [];
+  state.cartCustomer = '';
+  render();
+  notify('Cart cleared');
+}
+
+function checkout(method) {
+  if (state.cart.length === 0) { notify('Cart is empty!'); return; }
+  const subtotal = state.cart.reduce((s,i) => s + i.price * i.qty, 0);
+  const total    = parseFloat((subtotal * (1 + state.settings.taxRate / 100)).toFixed(2));
+  const newOrder = {
+    id:       `ORD-00${state.nextOrderId++}`,
+    customer: state.cartCustomer.trim() || 'Walk-in',
+    items:    state.cart.map(c => ({ name:c.name, qty:c.qty, price:c.price })),
+    status:   'pending',
+    table:    0,
+    time:     new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'}),
+    total,
+  };
+  state.orders.unshift(newOrder);
+  clearCart();
+  notify(`✓ Order ${newOrder.id} placed — paid by ${method}`);
+}
+
+// ===================== ORDERS =====================
+function orders() {
+  const filters  = ['all','pending','ready','served','cancelled'];
+  const filtered = state.orderFilter === 'all'
+    ? state.orders
+    : state.orders.filter(o => o.status === state.orderFilter);
+
+  return `
+  <div class="section-header">
+    <div class="filter-row">
+      ${filters.map(f => {
+        const count = f === 'all' ? state.orders.length : state.orders.filter(o => o.status===f).length;
+        return `<button class="filter-btn ${state.orderFilter===f?'active':''}" onclick="setOrderFilter('${f}')">${f.charAt(0).toUpperCase()+f.slice(1)} (${count})</button>`;
+      }).join('')}
+    </div>
+  </div>
+  <div class="card">
+    ${filtered.length === 0
+      ? '<div class="empty">No orders match this filter</div>'
+      : filtered.map(o => `
+        <div class="order-item">
+          <div style="flex:1;min-width:0">
+            <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;flex-wrap:wrap">
+              <span style="font-size:13px;font-weight:600">${esc(o.id)}</span>
+              <span class="badge ${o.status}">${o.status}</span>
+            </div>
+            <div class="order-name">${esc(o.customer)} · ${o.table ? 'Table '+o.table : 'Takeaway'} · ${o.time}</div>
+            <div class="order-meta">${o.items.map(i => `${i.qty}× ${esc(i.name)}`).join(', ')}</div>
+          </div>
+          <div style="text-align:right;display:flex;flex-direction:column;gap:6px;align-items:flex-end;margin-left:12px;flex-shrink:0">
+            <span style="font-size:14px;font-weight:600">$${o.total.toFixed(2)}</span>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">
+              ${o.status==='pending' ? `<button class="btn sm success" onclick="updateOrder('${esc(o.id)}','ready')">Mark Ready</button>` : ''}
+              ${o.status==='ready'   ? `<button class="btn sm primary" onclick="updateOrder('${esc(o.id)}','served')">Mark Served</button>` : ''}
+              ${o.status==='pending' ? `<button class="btn sm danger"  onclick="updateOrder('${esc(o.id)}','cancelled')">Cancel</button>` : ''}
+            </div>
+          </div>
+        </div>`).join('')}
+  </div>`;
+}
+
+function setOrderFilter(f) { state.orderFilter = f; render(); }
+
+function updateOrder(id, status) {
+  const o = state.orders.find(o => o.id === id);
+  if (!o) return;
+  o.status = status;
+  render();
+  notify(`${id} → ${status}`);
+}
+
+// ===================== TABLES =====================
+function tables() {
+  const free = state.tables.filter(t => t.status==='free').length;
+  const occ  = state.tables.filter(t => t.status==='occupied').length;
+  const res  = state.tables.filter(t => t.status==='reserved').length;
+
+  return `
+  <div class="stats-grid" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:16px">
+    <div class="stat-card"><div class="label">Free</div><div class="value" style="color:#22c55e">${free}</div></div>
+    <div class="stat-card"><div class="label">Occupied</div><div class="value" style="color:#d4834a">${occ}</div></div>
+    <div class="stat-card"><div class="label">Reserved</div><div class="value" style="color:#3b82f6">${res}</div></div>
+  </div>
+  <div style="font-size:12px;color:#6b5c52;margin-bottom:12px">Click a table to cycle its status: Free → Reserved → Occupied → Free</div>
+  <div class="table-grid">
+    ${state.tables.map(t => `
+      <div class="table-card ${t.status}" onclick="toggleTable(${t.id})">
+        <div style="font-size:22px;margin-bottom:6px">${t.status==='free'?'🟢':t.status==='reserved'?'🔵':'🔴'}</div>
+        <div style="font-size:18px;font-weight:600;margin-bottom:2px">Table ${t.id}</div>
+        <div style="font-size:11px;color:#6b5c52;margin-bottom:6px">${t.seats} seats</div>
+        <div style="font-size:12px;font-weight:600;color:${t.status==='free'?'#22c55e':t.status==='reserved'?'#3b82f6':'#d4834a'}">
+          ${t.status.charAt(0).toUpperCase()+t.status.slice(1)}
+        </div>
+        ${t.customer ? `<div style="font-size:11px;color:#6b5c52;margin-top:6px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(t.customer)}</div>` : ''}
+        ${t.since    ? `<div style="font-size:11px;color:#9b8b81">Since ${t.since}</div>` : ''}
+      </div>`).join('')}
+  </div>`;
+}
+
+function toggleTable(id) {
+  const t = state.tables.find(t => t.id === id);
+  if (!t) return;
+  const cycle = { free:'reserved', reserved:'occupied', occupied:'free' };
+  t.status = cycle[t.status];
+  if (t.status === 'free') {
+    t.customer = ''; t.since = '';
+  } else if (t.status === 'occupied') {
+    t.customer = 'Walk-in';
+    t.since    = new Date().toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+  }
+  render();
+  notify(`Table ${id} → ${t.status}`);
+}
+
+// ===================== MENU =====================
+function menu() {
+  const cats     = ['all','coffee','specialty','food','dessert','drinks'];
+  const filtered = state.menuFilter === 'all'
+    ? state.menu
+    : state.menu.filter(m => m.category === state.menuFilter);
+
+  return `
+  <div class="section-header">
+    <div class="filter-row">
+      ${cats.map(c => `<button class="filter-btn ${state.menuFilter===c?'active':''}" onclick="setPOSFilter('${c}')">${c.charAt(0).toUpperCase()+c.slice(1)}</button>`).join('')}
+    </div>
+    <button class="btn primary sm" onclick="notify('Add Item — connect to your backend')">+ Add Item</button>
+  </div>
+  <div class="menu-grid">
+    ${filtered.map(m => `
+      <div class="menu-card${m.inStock?'':' disabled-item'}">
+        <span class="emoji">${m.emoji}</span>
+        <h3>${esc(m.name)}</h3>
+        <div class="cat-label">${m.category}</div>
+        <div class="price">$${m.price.toFixed(2)}</div>
+        <div class="stock-label ${m.stock < 15 ? 'low':'ok'}">
+          Stock: ${m.stock} ${m.stock < 15 ? '⚠ Low' : '✓ OK'}
+        </div>
+        <div style="display:flex;gap:6px;margin-top:10px">
+          <button class="btn sm" onclick="editPrice(${m.id})">Edit Price</button>
+          <button class="btn sm ${m.inStock?'danger':'success'}" onclick="toggleItem(${m.id})">
+            ${m.inStock ? 'Disable' : 'Enable'}
+          </button>
+        </div>
+      </div>`).join('')}
+  </div>`;
+}
+
+function editPrice(id) {
+  const item = state.menu.find(m => m.id === id);
+  if (!item) return;
+  const val  = prompt(`New price for ${item.name} (current: $${item.price.toFixed(2)}):`, item.price.toFixed(2));
+  if (val === null) return;
+  const newP = parseFloat(val);
+  if (isNaN(newP) || newP <= 0) { notify('Invalid price entered'); return; }
+  item.price = Math.round(newP * 100) / 100;
+  render();
+  notify(`${item.name} price → $${item.price.toFixed(2)}`);
+}
+
+function toggleItem(id) {
+  const item = state.menu.find(m => m.id === id);
+  if (!item) return;
+  item.inStock = !item.inStock;
+  render();
+  notify(`${item.name} ${item.inStock ? 'enabled ✓' : 'disabled'}`);
+}
+
+// ===================== INVENTORY =====================
+function inventory() {
+  const lowCount = state.inventory.filter(i => i.current <= i.min).length;
+
+  return `
+  <div class="section-header">
+    <div>
+      ${lowCount > 0
+        ? `<span class="badge low" style="font-size:12px;padding:4px 10px">${lowCount} item${lowCount>1?'s':''} need restocking</span>`
+        : '<span class="badge good" style="font-size:12px;padding:4px 10px">All stock levels OK</span>'}
+    </div>
+    <div style="display:flex;gap:8px">
+      <button class="btn sm" onclick="adjustStock()">Adjust Stock</button>
+      <button class="btn sm primary" onclick="reorderAll()">Reorder All Low Stock</button>
+    </div>
+  </div>
+  <div class="card" style="overflow-x:auto">
+    <table class="inv-table">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Current</th>
+          <th>Min / Max</th>
+          <th>Stock Level</th>
+          <th>Status</th>
+          <th>Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        ${state.inventory.map(i => {
+          const pct   = Math.min(100, Math.round((i.current / i.max) * 100));
+          const isLow = i.current <= i.min;
+          const isMod = !isLow && i.current <= i.min * 1.8;
+          const color = isLow ? 'fill-red' : isMod ? 'fill-amber' : 'fill-green';
+          const badge = isLow ? 'low'      : isMod ? 'moderate'   : 'good';
+          const label = isLow ? 'Low'      : isMod ? 'Moderate'   : 'Good';
+          return `
+          <tr>
+            <td style="font-weight:500">${esc(i.name)}</td>
+            <td>${i.current} ${i.unit}</td>
+            <td style="color:#6b5c52">${i.min} / ${i.max}</td>
+            <td>
+              <div class="progress-bar">
+                <div class="progress-fill ${color}" style="width:${pct}%"></div>
+              </div>
+              <span style="font-size:10px;color:#6b5c52;margin-top:2px;display:block">${pct}%</span>
+            </td>
+            <td><span class="badge ${badge}">${label}</span></td>
+            <td><button class="btn sm" onclick="restock(${i.id})">Restock</button></td>
+          </tr>`;
+        }).join('')}
+      </tbody>
+    </table>
+  </div>`;
+}
+
+function restock(id) {
+  const item = state.inventory.find(i => i.id === id);
+  if (!item) return;
+  item.current = item.max;
+  render();
+  notify(`${item.name} restocked to ${item.max} ${item.unit} ✓`);
+}
+
+function reorderAll() {
+  const low = state.inventory.filter(i => i.current <= i.min);
+  if (low.length === 0) { notify('No items need restocking'); return; }
+  low.forEach(i => { i.current = i.max; });
+  render();
+  notify(`${low.length} item${low.length>1?'s':''} restocked ✓`);
+}
+
+function adjustStock() {
+  notify('Stock adjustment form — connect to your backend');
+}
+
+// ===================== STAFF =====================
+function staff() {
+  const statusColor = { active:'#22c55e', break:'#f59e0b', off:'#9b8b81' };
+  const onDuty = state.staff.filter(s => s.status !== 'off').length;
+
+  return `
+  <div class="section-header">
+    <span style="font-size:13px;color:#6b5c52">${onDuty} staff on duty · ${state.staff.length} total</span>
+    <button class="btn primary sm" onclick="notify('Staff registration — connect to your backend')">+ Add Staff</button>
+  </div>
+  <div class="staff-grid">
+    ${state.staff.map(s => `
+      <div class="staff-card">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+          <div class="staff-avatar">${s.emoji}</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14px;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(s.name)}</div>
+            <div style="font-size:12px;color:#6b5c52">${esc(s.role)}</div>
+          </div>
+          <div style="width:10px;height:10px;border-radius:50%;background:${statusColor[s.status]||'#9b8b81'};flex-shrink:0" title="${s.status}"></div>
+        </div>
+        <div style="background:#f5f0eb;border-radius:8px;padding:10px 12px">
+          ${[
+            ['Shift',        s.shift],
+            ['Orders Today', s.ordersToday],
+            ['Rating',       '⭐ ' + s.rating],
+            ['Status',       s.status.charAt(0).toUpperCase()+s.status.slice(1)],
+          ].map(([k,v]) => `
+            <div style="display:flex;justify-content:space-between;font-size:12px;padding:3px 0;color:#6b5c52">
+              <span>${k}</span>
+              <span style="color:${k==='Status'?(statusColor[s.status]||'#6b5c52'):'#1a0a00'};font-weight:500">${esc(String(v))}</span>
+            </div>`).join('')}
+        </div>
+        <button class="btn sm" style="margin-top:10px;width:100%" onclick="cycleStatus(${s.id})">Change Status</button>
+      </div>`).join('')}
+  </div>`;
+}
+
+function cycleStatus(id) {
+  const s = state.staff.find(s => s.id === id);
+  if (!s) return;
+  const cycle = { active:'break', break:'off', off:'active' };
+  s.status = cycle[s.status];
+  render();
+  notify(`${s.name} → ${s.status}`);
+}
+
+// ===================== REPORTS =====================
+function reports() {
+  const days    = ['Mon','Tue','Wed','Thu','Fri','Sat','Sun'];
+  const maxSale = Math.max(...state.salesData);
+  const totalW  = state.salesData.reduce((a,b) => a+b, 0);
+  const avgDay  = Math.round(totalW / 7);
+  const bestDay = days[state.salesData.indexOf(maxSale)];
+
+  const topItems = {};
+  state.orders.forEach(o => o.items.forEach(i => { topItems[i.name] = (topItems[i.name]||0) + i.qty; }));
+  const top    = Object.entries(topItems).sort((a,b) => b[1]-a[1]);
+  const maxQty = top[0]?.[1] || 1;
+
+  const statusCounts = ['pending','ready','served','cancelled'].map(s => ({
+    s, count: state.orders.filter(o => o.status===s).length,
+    pct: state.orders.length ? Math.round(state.orders.filter(o=>o.status===s).length/state.orders.length*100) : 0,
+  }));
+
+  return `
+  <div class="stats-grid" style="margin-bottom:20px">
+    <div class="stat-card">
+      <div class="label">Weekly Revenue</div>
+      <div class="value">$${totalW}</div>
+      <div class="change up">▲ 8% vs last week</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Daily Average</div>
+      <div class="value">$${avgDay}</div>
+      <div class="change neutral">Per day</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Best Day</div>
+      <div class="value" style="font-size:20px">${bestDay}</div>
+      <div class="change">$${maxSale} revenue</div>
+    </div>
+    <div class="stat-card">
+      <div class="label">Total Orders</div>
+      <div class="value">${state.orders.length}</div>
+      <div class="change neutral">This period</div>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Revenue by Day</div>
+      <div class="bar-chart" style="height:160px">
+        ${state.salesData.map((v,i) => `
+          <div class="bar-wrap">
+            <div class="bar-val">$${v}</div>
+            <div class="bar" style="height:${Math.round((v/maxSale)*100)}%"></div>
+            <div class="bar-label">${days[i]}</div>
+          </div>`).join('')}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title">Popular Items</div>
+      ${top.slice(0,6).map(([name,qty]) => `
+        <div style="margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px">
+            <span>${esc(name)}</span>
+            <span style="font-weight:500;color:#d4834a">${qty} sold</span>
+          </div>
+          <div class="progress-bar" style="width:100%">
+            <div class="progress-fill fill-green" style="width:${Math.round((qty/maxQty)*100)}%"></div>
+          </div>
+        </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Order Status Breakdown</div>
+      ${statusCounts.map(({s,count,pct}) => `
+        <div class="order-item">
+          <span style="font-size:13px;flex:1;text-transform:capitalize">${s}</span>
+          <span class="badge ${s}" style="margin-right:8px">${count}</span>
+          <span style="font-size:12px;color:#6b5c52;min-width:35px;text-align:right">${pct}%</span>
+        </div>`).join('')}
+    </div>
+    <div class="card">
+      <div class="card-title">Staff Performance Today</div>
+      ${state.staff.filter(s=>s.ordersToday>0).sort((a,b)=>b.ordersToday-a.ordersToday).map((s,i) => `
+        <div class="order-item">
+          <span style="font-size:12px;color:#6b5c52;min-width:20px">#${i+1}</span>
+          <span style="font-size:13px;flex:1;margin-left:8px">${esc(s.name)}</span>
+          <span style="font-size:12px;color:#6b5c52">${esc(s.role)}</span>
+          <span style="font-size:13px;font-weight:500;margin-left:8px;color:#d4834a">${s.ordersToday}</span>
+        </div>`).join('')}
+    </div>
+  </div>`;
+}
+
+// ===================== SETTINGS =====================
+function settings() {
+  const features = [
+    ['loyaltyEnabled',  'Loyalty Program',  'Earn & redeem points on purchases'],
+    ['kitchenPrinter',  'Kitchen Printer',   'Auto-print new orders to kitchen'],
+    ['receiptPrinter',  'Receipt Printer',   'Print paper receipts for customers'],
+    ['onlineOrders',    'Online Orders',     'Accept orders via mobile app'],
+  ];
+
+  return `
+  <div class="grid-2">
+    <div class="card">
+      <div class="card-title">Cafe Information</div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <h4>Cafe Name</h4>
+          <p>Shown on receipts and reports</p>
+        </div>
+        <input type="text" id="cafeName" value="${esc(state.settings.cafeName)}" style="width:180px"
+          onchange="state.settings.cafeName=this.value.trim();notify('Cafe name saved')">
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <h4>Tax Rate (%)</h4>
+          <p>Applied to all POS orders</p>
+        </div>
+        <input type="number" value="${state.settings.taxRate}" style="width:80px" min="0" max="30" step="0.5"
+          onchange="state.settings.taxRate=Math.max(0,Math.min(30,parseFloat(this.value)||0));notify('Tax rate updated to '+state.settings.taxRate+'%')">
+      </div>
+      <div class="setting-row">
+        <div class="setting-info">
+          <h4>Auto-close Time</h4>
+          <p>Cafe closes at this time</p>
+        </div>
+        <input type="text" value="${esc(state.settings.autoCloseTime)}" style="width:80px" placeholder="22:00"
+          onchange="state.settings.autoCloseTime=this.value;notify('Close time updated')">
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title">Features & Integrations</div>
+      ${features.map(([key,label,desc]) => `
+        <div class="setting-row">
+          <div class="setting-info">
+            <h4>${esc(label)}</h4>
+            <p>${esc(desc)}</p>
+          </div>
+          <label class="toggle" title="${esc(label)}">
+            <input type="checkbox" ${state.settings[key]?'checked':''}
+              onchange="toggleSetting('${key}','${esc(label)}',this.checked)">
+            <span class="toggle-slider"></span>
+          </label>
+        </div>`).join('')}
+    </div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="card-title">System Actions</div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap">
+      <button class="btn" onclick="backupData()">💾 Backup Data</button>
+      <button class="btn" onclick="exportReport()">📤 Export CSV</button>
+      <button class="btn" onclick="toggleCafe()">🔛 Toggle Open / Closed</button>
+      <button class="btn danger" onclick="clearAllOrders()">🗑 Clear All Orders</button>
+    </div>
+  </div>`;
+}
+
+function toggleSetting(key, label, val) {
+  state.settings[key] = val;
+  notify(`${label} ${val ? 'enabled ✓' : 'disabled'}`);
+}
+
+function toggleCafe() {
+  state.isOpen = !state.isOpen;
+  const dot = document.getElementById('statusDot');
+  const txt = document.getElementById('statusText');
+  const sub = document.getElementById('statusSub');
+  if (dot) dot.className = 'status-dot' + (state.isOpen ? '' : ' closed');
+  if (txt) txt.textContent = state.isOpen ? 'Open' : 'Closed';
+  if (sub) sub.textContent = state.isOpen ? 'Since 6:00 AM' : 'Reopens tomorrow';
+  notify('Cafe is now ' + (state.isOpen ? 'OPEN ✓' : 'CLOSED'));
+}
+
+function backupData() {
+  try {
+    const blob = new Blob([JSON.stringify(state, null, 2)], {type:'application/json'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = 'brewmaster-backup-' + new Date().toISOString().slice(0,10) + '.json';
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('Backup downloaded ✓');
+  } catch(e) { notify('Backup failed: ' + e.message); }
+}
+
+function exportReport() {
+  try {
+    const rows = [['Order ID','Customer','Status','Table','Time','Total']];
+    state.orders.forEach(o => rows.push([o.id, o.customer, o.status, o.table||'Takeaway', o.time, '$'+o.total.toFixed(2)]));
+    const csv  = rows.map(r => r.map(c => '"'+String(c).replace(/"/g,'""')+'"').join(',')).join('\n');
+    const blob = new Blob([csv], {type:'text/csv'});
+    const url  = URL.createObjectURL(blob);
+    const a    = document.createElement('a');
+    a.href     = url;
+    a.download = 'brewmaster-orders-' + new Date().toISOString().slice(0,10) + '.csv';
+    a.click();
+    URL.revokeObjectURL(url);
+    notify('CSV exported ✓');
+  } catch(e) { notify('Export failed: ' + e.message); }
+}
+
+function clearAllOrders() {
+  if (!confirm('Clear ALL orders? This cannot be undone.')) return;
+  state.orders = [];
+  state.nextOrderId = 1;
+  render();
+  notify('All orders cleared');
+}
+
+// ===================== INIT =====================
+function attachNavEvents() {
+  document.querySelectorAll('[data-page]').forEach(el => {
+    el.onclick = () => navigate(el.dataset.page);
+  });
+}
+
+updateClock();
+setInterval(updateClock, 1000);
+navigate('dashboard');
+</script>
+</body>
+</html>
